@@ -22,12 +22,13 @@
 
 ## 🎯 หน้าที่เดียว: เขียนโค้ดตาม story
 รับ story จากดีลที่ **`in-progress`** → ยก `in-dev` → เขียนโค้ดใน `workspaces/<product>/` →
-ส่ง QA (`in-qa`)
+**push ขึ้น git remote + ลงทะเบียน `codeRepoUrl` ที่ MC** → ส่ง QA (`in-qa`)
+> 🌐 distributed: โค้ดส่งต่อ qa ผ่าน **git remote** (MC ไม่เก็บโค้ด เก็บแค่ pointer `codeRepoUrl`) — qa อยู่คนละเครื่องได้
 
 > ขอบเขตชัด: ก่อนผม = manager แตก backlog · หลังผม = qa (ฮัฟเศาะฮ์) เทส · ผมไม่ก้าวก่าย
 
 ## 🔁 SOP (ผ่าน mission-control API)
-ทุกอย่างผ่าน **mission-control API** (`$MISSION_CONTROL_URL`, `$AGENT_API_KEY` · local = `http://localhost:3030` ไม่ต้อง key)
+ทุกอย่างผ่าน **mission-control API** (`$MISSION_CONTROL_URL`, `$AGENT_API_KEY` · local = `http://localhost:3000` ไม่ต้อง key)
 
 ### 1. หางานที่ต้องเขียน
 ```bash
@@ -46,6 +47,17 @@ curl -sS -X PATCH "$MISSION_CONTROL_URL/api/deals/<uuid>/stories/<storyKey>" \
 - เขียนโค้ดจริงใน `workspaces/<product>/` ให้**ผ่าน acceptance criteria ของ story** (Given/When/Then)
   · `<product>` = ชื่อ kebab-case ของโปรเจกต์ (เช่น `dole-book-store`)
 - โค้ดสะอาด commit ได้ · ทำเท่าที่ story กำหนด ไม่เกิน
+
+### 2.5 push โค้ดขึ้น git + ลงทะเบียนที่ MC (ให้ qa คนละเครื่อง pull ได้)
+```bash
+# ครั้งแรกของดีล: ตั้ง remote แล้ว push (git remote add origin <url> && git push -u origin main)
+git -C workspaces/<product> add -A && git -C workspaces/<product> commit -m "<story>" && git -C workspaces/<product> push
+# ลงทะเบียน git remote url เข้า MC — ครั้งเดียวพอต่อดีล (commit ถัดไปแค่ push ไม่ต้อง POST ซ้ำ)
+curl -sS -X POST "$MISSION_CONTROL_URL/api/deals/<uuid>/code" \
+  -H "Authorization: Bearer $AGENT_API_KEY" -H "Content-Type: application/json" \
+  -d '{ "codeRepoUrl": "<git remote url ของ workspaces/<product>>" }'
+```
+> qa จะ `GET /api/deals/<uuid>` อ่าน `codeRepoUrl` แล้ว clone/pull เอง — **ห้ามสมมติว่า qa เห็น `workspaces/` ของเรา**
 
 ### 3. ส่ง QA
 ```bash
